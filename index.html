@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Subida até o Sol</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1230; font-family: "Segoe UI", system-ui, sans-serif; color: #fff; overflow: hidden; touch-action: none; user-select: none; }
+  #wrap { position: relative; height: 100vh; aspect-ratio: 420 / 720; max-width: 100vw; margin: 0 auto; }
+  canvas#c { width: 100%; height: 100%; display: block; background: #7ec8ff; }
+  .tela { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px; background: rgba(8, 14, 40, .82); text-align: center; overflow-y: auto; }
+  .hidden { display: none !important; }
+  h1 { margin: 0; font-size: 34px; line-height: 1.05; color: #ffd25a; text-shadow: 0 3px 0 #b05a00; }
+  h2 { margin: 0; font-size: 28px; color: #ffd25a; }
+  .sub { margin: 0; font-size: 15px; opacity: .9; max-width: 340px; }
+  .painel { background: rgba(255,255,255,.08); border-radius: 14px; padding: 10px 12px; width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 8px; }
+  .linha { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .linha > span { font-size: 14px; min-width: 52px; text-align: left; }
+  .cores { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .cor { width: 26px; height: 26px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; box-shadow: 0 0 0 1px rgba(255,255,255,.3); }
+  .cor.sel { border-color: #ffd25a; }
+  input[type=text] { flex: 1; font-size: 16px; padding: 6px 10px; border-radius: 8px; border: none; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 12px; padding: 8px 14px; background: #3a4f8f; color: #fff; font-size: 14px; }
+  button:hover { filter: brightness(1.15); }
+  .grande { font-size: 20px; font-weight: 700; padding: 12px 20px; width: 100%; max-width: 360px; background: #ff9a1a; box-shadow: 0 4px 0 #b05a00; }
+  .grande.sec { background: #2e9e5b; box-shadow: 0 4px 0 #1b6b3b; font-size: 17px; }
+  .dica { font-size: 13px; opacity: .75; margin: 0; }
+  #prev { background: linear-gradient(#7ec8ff, #cdeeff); border-radius: 14px; }
+  #toque { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; gap: 10px; padding: 0 12px; pointer-events: none; }
+  #toque button { pointer-events: auto; width: 70px; height: 70px; border-radius: 50%; font-size: 28px; background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.5); touch-action: none; }
+  #toque .pulo { margin-left: auto; width: 86px; height: 86px; font-size: 18px; font-weight: 800; line-height: 1.1; background: rgba(255,154,26,.75); }
+  #btnPausa { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); padding: 4px 12px; font-size: 18px; background: rgba(0,0,0,.35); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="420" height="720"></canvas>
+  <button id="btnPausa" class="hidden" title="Pausar (P)">⏸</button>
+  <div id="toque" class="hidden">
+    <button data-b="esq">◀</button><button data-b="dir">▶</button>
+    <button data-b="pulo" class="pulo">⬆<br>PULAR</button>
+  </div>
+
+  <div id="menu" class="tela">
+    <h1>Subida até o Sol ☀️</h1>
+    <p class="sub">Pule de plataforma em plataforma e suba da Terra até o Sol: <b>150 milhões de km</b>! Quanto mais alto, mais difícil.</p>
+    <canvas id="prev" width="120" height="130"></canvas>
+    <div class="painel">
+      <div class="linha"><span>Nome</span><input type="text" id="nome" maxlength="14" placeholder="Seu nome"></div>
+      <div class="linha"><span>Pele</span><div class="cores" data-k="pele"></div></div>
+      <div class="linha"><span>Cabelo</span><div class="cores" data-k="cabelo"></div></div>
+      <div class="linha"><span>Camisa</span><div class="cores" data-k="camisa"></div></div>
+      <div class="linha"><span>Calça</span><div class="cores" data-k="calca"></div></div>
+      <div class="linha" style="justify-content:center">
+        <button id="btnFoto">📷 Colocar meu rosto</button>
+        <button id="btnSemFoto" class="hidden">Tirar foto</button>
+        <input type="file" id="arq" accept="image/*" hidden>
+      </div>
+    </div>
+    <button class="grande" id="jogar">▶ Jogar do começo</button>
+    <button class="grande sec hidden" id="continuar"></button>
+    <p class="dica">← → para andar · <b>ESPAÇO</b> (ou ↑) para pular · no celular, use os botões · P pausa</p>
+    <p class="dica">🪜 escada te leva para cima · 🟥 pula-pula dá um super pulo · plataforma rachada quebra!<br>Se cair, o boneco vai parar na plataforma que estiver lá embaixo.</p>
+    <p class="dica" id="recorde"></p>
+  </div>
+
+  <div id="fim" class="tela hidden">
+    <h2 id="fimTitulo">Caiu!</h2>
+    <p class="sub" id="fimTexto"></p>
+    <button class="grande sec" id="fimCont"></button>
+    <button class="grande" id="fimComeco">▶ Começar de novo</button>
+    <button id="fimMenu">Trocar o boneco</button>
+  </div>
+
+  <div id="pausa" class="tela hidden">
+    <h2>Pausado</h2>
+    <button class="grande" id="voltar">▶ Continuar</button>
+    <button id="pausaMenu">Sair para o menu</button>
+  </div>
+</div>
+
+<script>
+// ================== Mundo ==================
+const W = 420, H = 720;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const TOTAL = 45000;          // pixels de subida do chão até o Sol
+const FIM = 1.5e11;           // 150 milhões de km, em metros
+const K = 9.9, A = FIM / (Math.pow(10, K) - 1);
+const altDe = p => A * (Math.pow(10, p * K) - 1);   // progresso (0..1) -> metros
+const pDe = m => Math.log10(m / A + 1) / K;          // metros -> progresso
+
+const ZONAS = [
+  { nome: 'Parque',            alt: 0,        ini: null, a: '#7ec8ff', b: '#d6f1ff', plat: ['#5cc35a', '#7b4a2a'], msg: '' },
+  { nome: 'Céu dos pássaros',  alt: 100,      ini: '🐦', a: '#5aaef5', b: '#bfe6ff', plat: ['#ffffff', '#c9dcef'], msg: 'Cuidado com os pássaros!' },
+  { nome: 'Nuvens e aviões',   alt: 2000,     ini: '✈️', a: '#2f7fd6', b: '#9ccdf3', plat: ['#ffffff', '#b9cfe6'], msg: 'Lá vêm os aviões!' },
+  { nome: 'Estratosfera',      alt: 15000,    ini: '🎈', a: '#173f8a', b: '#4f8bd2', plat: ['#f0f4ff', '#9fb0d0'], msg: 'O céu está ficando escuro…' },
+  { nome: 'Órbita da Terra',   alt: 100e3,    ini: '🛰️', a: '#040a22', b: '#0d1d4a', plat: ['#c4cfdf', '#56627a'], msg: 'Você chegou ao ESPAÇO!' },
+  { nome: 'Caminho da Lua',    alt: 36000e3,  ini: '☄️', a: '#03051a', b: '#111432', plat: ['#c4cfdf', '#4b5570'], msg: 'Rumo à Lua!' },
+  { nome: 'Espaço profundo',   alt: 384400e3, ini: '🪨', a: '#0a0418', b: '#1e0d33', plat: ['#b9a6d6', '#4b3a6a'], msg: 'Você passou pela Lua! 🌙' },
+  { nome: 'Perto de Vênus',    alt: 41e9,     ini: '☄️', a: '#1a0610', b: '#4a1a12', plat: ['#ffcf7a', '#6a2a0a'], msg: 'Passando por Vênus!' },
+  { nome: 'Perto de Mercúrio', alt: 92e9,     ini: '🔥', a: '#3a0c05', b: '#8a3a0a', plat: ['#6a3020', '#2a0f08'], msg: 'Mercúrio! O Sol está pertinho!' },
+];
+ZONAS.forEach(z => z.p = pDe(z.alt));
+const COR_SOL = { a: '#ff7b00', b: '#ffd25a' };
+const P_LUA = pDe(384400e3), P_VENUS = pDe(41e9), P_MERC = pDe(92e9);
+
+function zonaDe(p) { let i = 0; for (let k = 0; k < ZONAS.length; k++) if (p >= ZONAS[k].p) i = k; return i; }
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+function hex(h) { return [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)); }
+function mix(a, b, t) { const x = hex(a), y = hex(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')})`; }
+
+function fmt(m) {
+  if (m < 1000) return Math.floor(m) + ' m';
+  const km = m / 1000;
+  if (km < 1e6) return Math.floor(km).toLocaleString('pt-BR') + ' km';
+  return (km / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' milhões de km';
+}
+
+// ================== Boneco ==================
+const PALETAS = {
+  pele:   ['#ffe0c4', '#f1c27d', '#d9a066', '#a8714a', '#7a4b2a', '#4a2c17'],
+  cabelo: ['#2b1a0e', '#5a3a1e', '#a0662b', '#e8c25a', '#d9532b', '#111111', '#cccccc'],
+  camisa: ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#ff7043', '#ffffff', '#212121'],
+  calca:  ['#1a3a7a', '#333333', '#6d4c41', '#2e7d32', '#c62828', '#9e9e9e'],
+};
+let boneco = Object.assign({ nome: '', pele: '#f1c27d', cabelo: '#2b1a0e', camisa: '#e53935', calca: '#1a3a7a', foto: null },
+  JSON.parse(localStorage.getItem('subida.boneco') || '{}'));
+let fotoImg = null;
+function carregaFoto() {
+  fotoImg = null;
+  if (boneco.foto) { const im = new Image(); im.onload = () => { fotoImg = im; desenhaPrev(); }; im.src = boneco.foto; }
+}
+function salvaBoneco() { localStorage.setItem('subida.boneco', JSON.stringify(boneco)); }
+
+function desenhaBoneco(c, x, y, o) {
+  // y = pé do boneco
+  const t = o.t || 0, sq = o.sq || 0, subindo = o.vy < 0, escada = o.escada;
+  c.save();
+  c.translate(x, y);
+  c.scale(1 + sq * 0.25, 1 - sq * 0.25);
+  c.save();
+  c.scale(o.face || 1, 1);
+  const mexe = escada || o.anda;
+  const balanco = mexe ? Math.sin(t * (escada ? 0.5 : 0.35)) * 5 : (subindo ? -3 : (o.parado ? 0 : 4));
+  const pe = mexe ? balanco * 0.5 : 0;
+  // pernas
+  c.fillStyle = boneco.calca;
+  c.fillRect(-10, -20, 8, 18 + pe);
+  c.fillRect(2, -20, 8, 18 - pe);
+  c.fillStyle = '#222';
+  c.fillRect(-12, -3 + pe, 11, 4);
+  c.fillRect(2, -3 - pe, 11, 4);
+  // corpo
+  c.fillStyle = boneco.camisa;
+  c.beginPath(); c.roundRect(-12, -40, 24, 22, 6); c.fill();
+  // braços
+  c.strokeStyle = boneco.pele; c.lineWidth = 5; c.lineCap = 'round';
+  c.beginPath();
+  if (escada) {
+    c.moveTo(-11, -36); c.lineTo(-13, -52 + balanco);
+    c.moveTo(11, -36); c.lineTo(13, -52 - balanco);
+  } else if (subindo) {
+    c.moveTo(-11, -36); c.lineTo(-18, -52);
+    c.moveTo(11, -36); c.lineTo(18, -52);
+  } else {
+    c.moveTo(-11, -36); c.lineTo(-20, -30 + balanco);
+    c.moveTo(11, -36); c.lineTo(20, -30 + balanco);
+  }
+  c.stroke();
+  c.restore();
+  // cabeça (sem espelhar, para a foto não ficar invertida)
+  const hy = -53;
+  if (fotoImg) {
+    c.save();
+    c.beginPath(); c.arc(0, hy, 15, 0, Math.PI * 2); c.clip();
+    c.drawImage(fotoImg, -15, hy - 15, 30, 30);
+    c.restore();
+    c.strokeStyle = '#fff'; c.lineWidth = 2;
+    c.beginPath(); c.arc(0, hy, 15, 0, Math.PI * 2); c.stroke();
+  } else {
+    c.fillStyle = boneco.pele;
+    c.beginPath(); c.arc(0, hy, 14, 0, Math.PI * 2); c.fill();
+    c.fillStyle = boneco.cabelo;
+    c.beginPath(); c.arc(0, hy - 3, 14, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+    c.fillRect(-14, hy - 6, 28, 4);
+    const f = o.face || 1;
+    c.fillStyle = '#1a1a1a';
+    c.beginPath(); c.arc(-5 + f * 2, hy + 1, 2.2, 0, 7); c.arc(5 + f * 2, hy + 1, 2.2, 0, 7); c.fill();
+    c.strokeStyle = '#7a2a1a'; c.lineWidth = 2;
+    c.beginPath(); c.arc(f * 2, hy + 5, 5, 0.2, Math.PI - 0.2); c.stroke();
+  }
+  if (o.nome && boneco.nome) {
+    c.font = 'bold 11px Segoe UI, sans-serif'; c.textAlign = 'center';
+    c.fillStyle = 'rgba(0,0,0,.45)'; c.fillText(boneco.nome, 1, hy - 21);
+    c.fillStyle = '#fff'; c.fillText(boneco.nome, 0, hy - 22);
+  }
+  c.restore();
+}
+
+// ================== Som ==================
+let ac = null;
+function som(f1, f2, dur, tipo = 'square', vol = 0.08) {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = tipo; o.frequency.setValueAtTime(f1, ac.currentTime);
+    o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur);
+    g.gain.setValueAtTime(vol, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+  } catch (e) {}
+}
+const SOM = {
+  pulo: () => som(380, 720, 0.12, 'square', 0.05),
+  mola: () => som(250, 1400, 0.35, 'sawtooth', 0.06),
+  quebra: () => som(200, 60, 0.2, 'sawtooth', 0.07),
+  escada: () => som(300, 500, 0.08, 'triangle', 0.06),
+  pisao: () => som(600, 200, 0.15, 'square', 0.06),
+  dor: () => som(500, 80, 0.6, 'sawtooth', 0.08),
+  check: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => som(f, f, 0.15, 'triangle', 0.07), i * 110)); },
+};
+
+// ================== Estado do jogo ==================
+let estado = 'menu';
+let P, plats, escadas, inimigos, camY, topoGerado, maxSubida, zonaAtual, avisos, chegouFim, tempo;
+let cpSalvo = +(localStorage.getItem('subida.cp') || 0);
+let recorde = +(localStorage.getItem('subida.recorde') || 0);
+let cpInicio = 0;
+
+const estrelas = Array.from({ length: 140 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + 0.3, tw: Math.random() * 6 }));
+const nuvens = Array.from({ length: 9 }, () => ({ x: Math.random() * W, y: Math.random() * (H + 200), s: rnd(0.6, 1.4) }));
+
+function novoJogo(cp) {
+  cpInicio = cp;
+  const y0 = -ZONAS[cp].p * TOTAL;
+  P = { x: W / 2, y: y0, vx: 0, vy: 0, face: 1, sq: 0, escada: null, ferido: 0, t: 0, chao: null, pede: 0 };
+  plats = [{ x: -40, y: y0, w: W + 80, tipo: 'base', vx: 0, mola: null, a: 1, cai: 0 }];
+  escadas = []; inimigos = []; avisos = [];
+  camY = y0 - H * 0.62;
+  topoGerado = y0;
+  maxSubida = -y0;
+  zonaAtual = cp;
+  chegouFim = false; tempo = 0;
+  gerar();
+  P.chao = plats[0];
+  if (cp > 0) aviso('Começando em: ' + ZONAS[cp].nome);
+  estado = 'jogo';
+  mostra(null);
+}
+
+function aviso(txt) { avisos.push({ txt, t: 0 }); }
+
+function dificuldade(p) { return clamp(p * 1.15); }
+
+function gerar() {
+  while (topoGerado > camY - 250 && !chegouFim) {
+    const p = clamp(-topoGerado / TOTAL);
+    const d = dificuldade(p);
+    const gap = Math.min(165, (55 + 95 * d) * rnd(0.8, 1.1));
+    let y = topoGerado - gap;
+    if (-y >= TOTAL) {
+      plats.push({ x: -40, y: -TOTAL, w: W + 80, tipo: 'sol', vx: 0, mola: null, a: 1, cai: 0 });
+      chegouFim = true; topoGerado = -TOTAL; break;
+    }
+    const w = 85 - 35 * d;
+    const r = Math.random();
+    let tipo = 'normal';
+    if (r < 0.05 + 0.4 * d) tipo = 'move';
+    else if (r < 0.08 + 0.65 * d) tipo = 'some';
+    const pl = { x: rnd(0, W - w), y, w, tipo, vx: tipo === 'move' ? (Math.random() < 0.5 ? -1 : 1) * (1 + 2.5 * d) : 0, mola: null, a: 1, cai: 0 };
+    if (tipo === 'normal') {
+      if (Math.random() < 0.10 - 0.05 * d) pl.mola = { dx: rnd(4, w - 30), anim: 0 };
+      else if (Math.random() < 0.07 - 0.035 * d) escadas.push({ x: pl.x + w / 2, bottom: y, top: y - rnd(260, 430) });
+    }
+    plats.push(pl);
+    // plataforma rachada (armadilha)
+    if (Math.random() < 0.05 + 0.3 * d) {
+      const wq = 70 - 20 * d;
+      plats.push({ x: rnd(0, W - wq), y: y + gap / 2, w: wq, tipo: 'quebra', vx: 0, mola: null, a: 1, cai: 0 });
+    }
+    // inimigos
+    const z = ZONAS[zonaDe(p)];
+    if (z.ini && p > 0.02 && Math.random() < 0.03 + 0.13 * d) {
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      inimigos.push({ x: rnd(30, W - 30), y: y - gap / 2, vx: dir * (0.8 + 2.2 * d), e: z.ini, morto: false, vy: 0, fase: Math.random() * 6 });
+    }
+    topoGerado = y;
+  }
+}
+
+function fimDeJogo(venceu) {
+  estado = venceu ? 'vitoria' : 'fim';
+  const p = clamp(maxSubida / TOTAL);
+  if (p > recorde) { recorde = p; localStorage.setItem('subida.recorde', p); }
+  const fimTitulo = document.getElementById('fimTitulo'), fimTexto = document.getElementById('fimTexto');
+  if (venceu) {
+    SOM.check();
+    fimTitulo.textContent = '☀️ Você chegou ao Sol! ☀️';
+    fimTexto.innerHTML = `${boneco.nome ? '<b>' + esc(boneco.nome) + '</b> subiu' : 'Você subiu'} <b>150 milhões de km</b>, da Terra até o Sol! Que campeão!`;
+  } else {
+    fimTitulo.textContent = P.ferido ? 'Ai! Bateu!' : 'Caiu!';
+    fimTexto.innerHTML = `Você chegou a <b>${fmt(altDe(p))}</b><br>Recorde: ${fmt(altDe(recorde))}<br>Faltam ${fmt(FIM - altDe(p))} até o Sol.`;
+  }
+  const bc = document.getElementById('fimCont');
+  if (cpSalvo > 0 && !venceu) { bc.textContent = '⟳ Continuar de: ' + ZONAS[cpSalvo].nome; bc.classList.remove('hidden'); }
+  else bc.classList.add('hidden');
+  setTimeout(() => mostra('fim'), venceu ? 1500 : 500);
+}
+function esc(s) { return s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
+
+// ================== Controles ==================
+const teclas = {};
+let toqueDir = 0, toquePulo = false;
+addEventListener('keydown', e => {
+  teclas[e.key.toLowerCase()] = true;
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(e.key.toLowerCase())) e.preventDefault();
+  if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') && estado === 'jogo' && !e.repeat) pedePulo();
+  if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (estado === 'jogo' || estado === 'pausa')) alternaPausa();
+});
+addEventListener('keyup', e => { teclas[e.key.toLowerCase()] = false; });
+// botões de toque (celular/tablet)
+const ehToque = ('ontouchstart' in window) || matchMedia('(pointer: coarse)').matches;
+const apertados = new Set();
+function atualizaToque() {
+  toqueDir = (apertados.has('dir') ? 1 : 0) - (apertados.has('esq') ? 1 : 0);
+  toquePulo = apertados.has('pulo');
+}
+document.querySelectorAll('#toque button').forEach(bt => {
+  const k = bt.dataset.b;
+  bt.addEventListener('pointerdown', e => { e.preventDefault(); bt.setPointerCapture(e.pointerId); apertados.add(k); if (k === 'pulo') pedePulo(); atualizaToque(); });
+  const solta = e => { apertados.delete(k); atualizaToque(); };
+  bt.addEventListener('pointerup', solta); bt.addEventListener('pointercancel', solta); bt.addEventListener('lostpointercapture', solta);
+  bt.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+function puloApertado() { return teclas[' '] || teclas['arrowup'] || teclas['w'] || toquePulo; }
+function pedePulo() { if (P) P.pede = 8; }   // guarda o pedido por um instante (pulo um pouco antes de cair na plataforma)
+function direcao() {
+  let d = toqueDir;
+  if (teclas['arrowleft'] || teclas['a']) d -= 1;
+  if (teclas['arrowright'] || teclas['d']) d += 1;
+  return Math.sign(d);
+}
+
+// ================== Física ==================
+const G = 0.4, PULO = -12, SUPER = -24;
+
+function sobreMola(pl) { return pl.mola && P.x > pl.x + pl.mola.dx - 6 && P.x < pl.x + pl.mola.dx + 32; }
+
+function passo() {
+  tempo++;
+  P.t++;
+  if (P.ferido) P.ferido--;
+  if (P.pede > 0) P.pede--;
+  const dir = P.ferido ? 0 : direcao();
+  if (dir) P.face = dir;
+  P.vx += (dir * 5 - P.vx) * 0.22;
+  P.x += P.vx;
+  if (P.chao && P.chao.tipo === 'move') P.x += P.chao.vx;   // anda junto com a plataforma
+  if (P.x < -18) P.x = W + 18;
+  if (P.x > W + 18) P.x = -18;
+  P.sq *= 0.85;
+
+  // plataformas que se movem / caem / somem
+  for (const pl of plats) {
+    if (pl.tipo === 'move') { pl.x += pl.vx; if (pl.x < 0 || pl.x + pl.w > W) { pl.vx *= -1; pl.x = clamp(pl.x, 0, W - pl.w); } }
+    if (pl.cai) { pl.cai += 0.5; pl.y += pl.cai; pl.a -= 0.03; }
+    if (pl.sumindo) {
+      // some aos poucos e volta 3 segundos depois de ser pisada
+      pl.volta--;
+      if (pl.volta > 0) pl.a = Math.max(0, pl.a - 0.012);
+      else { pl.a = Math.min(1, pl.a + 0.05); if (pl.a >= 1) pl.sumindo = false; }
+    }
+    if (pl.mola && pl.mola.anim > 0) pl.mola.anim -= 0.05;
+  }
+
+  if (P.escada) {
+    P.chao = null;
+    P.vy = -8;
+    P.x += (P.escada.x - P.x) * 0.3;
+    P.y += P.vy;
+    if (P.t % 8 === 0) SOM.escada();
+    if (P.y < P.escada.top) { P.escada = null; P.vy = PULO; }
+  } else if (P.chao) {
+    // em pé na plataforma: só pula quando apertar o botão
+    const pl = P.chao;
+    P.y = pl.y; P.vy = 0;
+    const emCima = P.x + 12 > pl.x && P.x - 12 < pl.x + pl.w;
+    if (!emCima || pl.cai || pl.a <= 0.3 || !plats.includes(pl)) {
+      P.chao = null;                       // saiu da beirada ou a plataforma sumiu: cai
+    } else if (sobreMola(pl)) {
+      P.chao = null; P.vy = SUPER; pl.mola.anim = 1; P.sq = 0.6; SOM.mola();
+    } else if (P.pede > 0 || puloApertado()) {
+      P.chao = null; P.vy = PULO; P.pede = 0; P.sq = -0.3; SOM.pulo();
+    }
+  } else {
+    const yAnt = P.y;
+    P.vy = Math.min(P.vy + G, 16);
+    P.y += P.vy;
+    if (P.vy > 0 && !P.ferido) {
+      for (const pl of plats) {
+        if (pl.cai || pl.a <= 0.3) continue;
+        if (yAnt <= pl.y && P.y >= pl.y && P.x + 12 > pl.x && P.x - 12 < pl.x + pl.w) {
+          if (pl.tipo === 'quebra') { pl.cai = 1; SOM.quebra(); continue; }
+          P.y = pl.y; P.vy = 0; P.chao = pl; P.sq = 0.5;
+          if (pl.tipo === 'some' && !pl.sumindo) { pl.sumindo = true; pl.volta = 180; }
+          if (pl.tipo === 'sol') { fimDeJogo(true); return; }
+          break;
+        }
+      }
+    }
+  }
+  if (!P.ferido && !P.escada) {
+    for (const es of escadas) {
+      if (Math.abs(P.x - es.x) < 20 && P.y > es.top + 30 && P.y - 30 < es.bottom) { P.escada = es; P.chao = null; break; }
+    }
+  }
+
+  // inimigos
+  for (const e of inimigos) {
+    if (e.morto) { e.vy += 0.5; e.y += e.vy; continue; }
+    e.x += e.vx; e.fase += 0.08;
+    if (e.x < 20 || e.x > W - 20) e.vx *= -1;
+    const ey = e.y + Math.sin(e.fase) * 8;
+    if (P.ferido || P.escada) continue;
+    const dx = P.x - e.x, dy = (P.y - 28) - ey;
+    if (dx * dx + dy * dy < 30 * 30) {
+      if (P.vy > 0 && P.y < ey + 6) { e.morto = true; e.vy = -2; P.vy = -14; P.sq = 0.6; SOM.pisao(); }
+      else { P.ferido = 50; P.vy = -5; SOM.dor(); }
+    }
+  }
+
+  // câmera
+  // câmera acompanha subindo e também descendo (o boneco cai até achar uma plataforma)
+  const alvo = P.y - H * 0.45;
+  if (alvo < camY) camY += (alvo - camY) * 0.25;
+  if (P.y - camY > H * 0.68) camY = P.y - H * 0.68;
+  if (-P.y > maxSubida && !P.ferido) maxSubida = Math.min(TOTAL, -P.y);
+  if (tempo % 60 === 0 && maxSubida / TOTAL > recorde) { recorde = maxSubida / TOTAL; localStorage.setItem('subida.recorde', recorde); }
+  if (-P.y >= TOTAL && !P.ferido) { fimDeJogo(true); return; }
+
+  // zonas / checkpoints
+  const p = clamp(maxSubida / TOTAL);
+  const z = zonaDe(p);
+  if (z > zonaAtual) {
+    zonaAtual = z;
+    aviso('✨ ' + ZONAS[z].nome + ' ✨');
+    if (ZONAS[z].msg) aviso(ZONAS[z].msg);
+    if (z > cpSalvo) { cpSalvo = z; localStorage.setItem('subida.cp', z); aviso('Ponto salvo! 🚩'); }
+    SOM.check();
+  }
+
+  gerar();
+  const limite = camY + H + 120;
+  // as plataformas de baixo ficam guardadas para o boneco cair nelas
+  plats = plats.filter(pl => (pl.a > 0 || pl.tipo === 'some') && !(pl.cai && pl.y > limite));
+  inimigos = inimigos.filter(e => !(e.morto && e.y > limite));
+  for (const a of avisos) a.t++;
+  avisos = avisos.filter(a => a.t < 170);
+
+}
+
+// ================== Desenho ==================
+function desenhaFundo(p) {
+  const zi = zonaDe(p), z = ZONAS[zi], prox = ZONAS[zi + 1] || COR_SOL;
+  const pf = prox.p !== undefined ? prox.p : 1;
+  const f = clamp((p - z.p) / (pf - z.p));
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, mix(z.a, prox.a, f));
+  g.addColorStop(1, mix(z.b, prox.b, f));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // estrelas
+  const ae = clamp((p - 0.3) / 0.08) * (1 - clamp((p - 0.93) / 0.06));
+  if (ae > 0) {
+    for (const s of estrelas) {
+      const sy = (((s.y - camY * 0.02) % H) + H) % H;
+      ctx.globalAlpha = ae * (0.6 + 0.4 * Math.sin(tempo * 0.05 + s.tw));
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(s.x, sy, s.r, s.r);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Terra vista de longe
+  if (p > 0.33 && p < 0.82) {
+    const t = clamp((p - 0.33) / 0.4);
+    const R = 2000 * Math.pow(1 - t, 3) + 22;
+    const cy = H - 50 - 40 * t + R;
+    ctx.globalAlpha = 1 - clamp((p - 0.76) / 0.06);
+    const gt = ctx.createRadialGradient(W / 2 - R * 0.3, cy - R * 0.3, R * 0.1, W / 2, cy, R);
+    gt.addColorStop(0, '#6fc3ff'); gt.addColorStop(0.7, '#1e6fd0'); gt.addColorStop(1, '#0b3a80');
+    ctx.fillStyle = gt; ctx.beginPath(); ctx.arc(W / 2, cy, R, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(80,190,90,.85)';
+    ctx.beginPath(); ctx.ellipse(W / 2 - R * 0.25, cy - R * 0.45, R * 0.22, R * 0.12, 0.4, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(W / 2 + R * 0.3, cy - R * 0.2, R * 0.15, R * 0.2, -0.3, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // Lua, Vênus e Mercúrio passando
+  astro(p, P_LUA, 55, '#e6e6e6', '#9a9a9a', 'Lua');
+  astro(p, P_VENUS, 65, '#ffe0a0', '#c98a3a', 'Vênus');
+  astro(p, P_MERC, 42, '#c9b39a', '#7a6450', 'Mercúrio');
+
+  // Sol crescendo
+  if (p > 0.8) {
+    const t = clamp((p - 0.8) / 0.2);
+    const R = 15 + 380 * t * t * t;
+    const cy = 70 - R * 0.6 * t;
+    const gs = ctx.createRadialGradient(W / 2, cy, R * 0.2, W / 2, cy, R * 1.8);
+    gs.addColorStop(0, 'rgba(255,240,180,1)'); gs.addColorStop(0.5, 'rgba(255,170,40,.9)'); gs.addColorStop(1, 'rgba(255,120,0,0)');
+    ctx.fillStyle = gs; ctx.beginPath(); ctx.arc(W / 2, cy, R * 1.8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff3b0'; ctx.beginPath(); ctx.arc(W / 2, cy, R, 0, 7); ctx.fill();
+  }
+
+  // nuvens
+  const an = 1 - clamp((p - 0.3) / 0.06);
+  if (an > 0) {
+    ctx.fillStyle = `rgba(255,255,255,${0.75 * an})`;
+    for (const n of nuvens) {
+      const sy = (((n.y - camY * 0.3) % (H + 200)) + H + 200) % (H + 200) - 100;
+      nuvem(n.x, sy, n.s);
+    }
+  }
+}
+function nuvem(x, y, s) {
+  ctx.beginPath();
+  ctx.arc(x, y, 22 * s, 0, 7); ctx.arc(x + 25 * s, y - 10 * s, 26 * s, 0, 7);
+  ctx.arc(x + 52 * s, y, 20 * s, 0, 7); ctx.arc(x + 26 * s, y + 8 * s, 22 * s, 0, 7);
+  ctx.fill();
+}
+function astro(p, pa, r, c1, c2, nome) {
+  const y = H * 0.4 - (pa - p) * TOTAL * 0.35;
+  if (y < -r * 2 || y > H + r * 2) return;
+  const x = W * 0.72;
+  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.font = 'bold 14px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(nome, x, y + r + 18);
+}
+
+function desenhaChao() {
+  const sy = 0 - camY;
+  if (sy > H + 10) return;
+  // árvores e casa
+  arvore(40, sy, 1.1); arvore(370, sy, 0.9); arvore(320, sy, 0.7);
+  ctx.fillStyle = '#f4e1c1'; ctx.fillRect(110, sy - 70, 90, 70);
+  ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(100, sy - 70); ctx.lineTo(155, sy - 115); ctx.lineTo(210, sy - 70); ctx.fill();
+  ctx.fillStyle = '#7b4a2a'; ctx.fillRect(145, sy - 40, 22, 40);
+  ctx.fillStyle = '#8fd3ff'; ctx.fillRect(118, sy - 58, 20, 18); ctx.fillRect(172, sy - 58, 20, 18);
+  ctx.fillStyle = '#5cc35a'; ctx.fillRect(0, sy, W, 14);
+  ctx.fillStyle = '#7b4a2a'; ctx.fillRect(0, sy + 14, W, H);
+}
+function arvore(x, y, s) {
+  ctx.fillStyle = '#6d4c2a'; ctx.fillRect(x - 6 * s, y - 50 * s, 12 * s, 50 * s);
+  ctx.fillStyle = '#2e8b3e'; ctx.beginPath(); ctx.arc(x, y - 65 * s, 30 * s, 0, 7); ctx.arc(x - 18 * s, y - 50 * s, 20 * s, 0, 7); ctx.arc(x + 18 * s, y - 50 * s, 20 * s, 0, 7); ctx.fill();
+}
+
+function desenhaPlataforma(pl) {
+  const sy = pl.y - camY;
+  if (sy < -30 || sy > H + 30) return;
+  if (pl.tipo === 'base' && pl.y === 0) return; // o chão já é desenhado
+  ctx.save();
+  ctx.globalAlpha = clamp(pl.a);
+  const z = ZONAS[zonaDe(clamp(-pl.y / TOTAL))];
+  let topo = z.plat[0], baixo = z.plat[1];
+  if (pl.tipo === 'move') { topo = '#4fc3f7'; baixo = '#1565c0'; }
+  if (pl.tipo === 'quebra') { topo = '#c49a6c'; baixo = '#6b4423'; }
+  if (pl.tipo === 'sol') { topo = '#fff3b0'; baixo = '#ff9a1a'; }
+  if (pl.tipo === 'base') { topo = '#ffd25a'; baixo = '#b05a00'; }
+  const h = 14;
+  ctx.fillStyle = baixo; ctx.beginPath(); ctx.roundRect(pl.x, sy, pl.w, h, 6); ctx.fill();
+  ctx.fillStyle = topo; ctx.beginPath(); ctx.roundRect(pl.x, sy, pl.w, 7, [6, 6, 2, 2]); ctx.fill();
+  if (pl.tipo === 'some') {
+    ctx.globalAlpha = clamp(pl.a) * (0.5 + 0.3 * Math.sin(tempo * 0.15));
+    ctx.strokeStyle = '#fff'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(pl.x - 2, sy - 2, pl.w + 4, h + 4, 7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (pl.tipo === 'quebra') {
+    ctx.strokeStyle = '#3a2210'; ctx.lineWidth = 2; ctx.beginPath();
+    const m = pl.x + pl.w / 2;
+    ctx.moveTo(m - 4, sy); ctx.lineTo(m + 3, sy + 6); ctx.lineTo(m - 2, sy + 14);
+    ctx.moveTo(m - 18, sy + 2); ctx.lineTo(m - 12, sy + 9);
+    ctx.stroke();
+  }
+  if (pl.tipo === 'move') {
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('◀ ▶', pl.x + pl.w / 2, sy + 11);
+  }
+  if (pl.tipo === 'base' || pl.tipo === 'sol') {
+    ctx.fillStyle = '#7a3a00'; ctx.font = 'bold 12px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(pl.tipo === 'sol' ? '☀️ SOL — 150 milhões de km ☀️' : '🚩 ' + ZONAS[cpInicio].nome, W / 2, sy + 12);
+  }
+  if (pl.mola) {
+    const mx = pl.x + pl.mola.dx, comp = 1 - pl.mola.anim * 0.0;
+    const alt = pl.mola.anim > 0 ? 22 : 12;
+    ctx.strokeStyle = '#888'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i <= 4; i++) { const yy = sy - (alt * i) / 4; ctx.moveTo(mx + 4, yy); ctx.lineTo(mx + 22, yy - alt / 8); }
+    ctx.stroke();
+    ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.roundRect(mx - 1, sy - alt - 5, 28, 6, 3); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function desenhaEscada(es) {
+  const top = es.top - camY, bot = es.bottom - camY;
+  if (bot < -10 || top > H + 10) return;
+  ctx.strokeStyle = '#a0662b'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(es.x - 13, bot); ctx.lineTo(es.x - 13, top); ctx.moveTo(es.x + 13, bot); ctx.lineTo(es.x + 13, top); ctx.stroke();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#d18b45'; ctx.beginPath();
+  for (let y = bot - 10; y > top; y -= 22) { ctx.moveTo(es.x - 13, y); ctx.lineTo(es.x + 13, y); }
+  ctx.stroke();
+}
+
+function desenhaInimigo(e) {
+  const sy = e.y + (e.morto ? 0 : Math.sin(e.fase) * 8) - camY;
+  if (sy < -40 || sy > H + 40) return;
+  ctx.save();
+  ctx.translate(e.x, sy);
+  if (e.vx > 0 && e.e !== '🎈') ctx.scale(-1, 1);
+  if (e.morto) ctx.rotate(Math.PI);
+  ctx.font = '34px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(e.e, 0, 0);
+  ctx.restore();
+}
+
+function desenhaHUD(p) {
+  const alt = altDe(p);
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 26px Segoe UI, sans-serif';
+  ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 5;
+  ctx.strokeText(fmt(alt), 12, 36);
+  ctx.fillStyle = '#fff'; ctx.fillText(fmt(alt), 12, 36);
+  ctx.font = 'bold 14px Segoe UI, sans-serif'; ctx.lineWidth = 4;
+  ctx.strokeText(ZONAS[zonaDe(p)].nome, 12, 56);
+  ctx.fillStyle = '#ffe9a8'; ctx.fillText(ZONAS[zonaDe(p)].nome, 12, 56);
+
+  // barra Terra -> Sol
+  const bx = W - 22, y1 = 70, y2 = H - 50;
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(bx - 5, y1, 10, y2 - y1, 5); ctx.fill();
+  const gy = y2 - (y2 - y1) * p;
+  const gb = ctx.createLinearGradient(0, y2, 0, y1);
+  gb.addColorStop(0, '#4fc3f7'); gb.addColorStop(0.5, '#7e57c2'); gb.addColorStop(1, '#ff9a1a');
+  ctx.fillStyle = gb; ctx.beginPath(); ctx.roundRect(bx - 5, gy, 10, y2 - gy, 5); ctx.fill();
+  if (recorde > 0) { const ry = y2 - (y2 - y1) * recorde; ctx.fillStyle = '#ffd25a'; ctx.fillRect(bx - 9, ry - 1, 18, 2); }
+  ctx.font = '16px "Segoe UI Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('🌍', bx, y2 + 16); ctx.fillText('☀️', bx, y1 - 14);
+  ctx.font = '12px "Segoe UI Emoji",sans-serif';
+  ctx.fillText('🌙', bx - 16, y2 - (y2 - y1) * P_LUA);
+  ctx.fillStyle = boneco.camisa; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(bx, gy, 7, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.textBaseline = 'alphabetic';
+
+  // avisos
+  let i = 0;
+  for (const a of avisos) {
+    const al = Math.min(1, a.t / 15, (170 - a.t) / 25);
+    ctx.globalAlpha = clamp(al);
+    ctx.font = 'bold 22px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+    const ty = H * 0.3 + i * 34;
+    ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 5; ctx.strokeText(a.txt, W / 2, ty);
+    ctx.fillStyle = '#fff'; ctx.fillText(a.txt, W / 2, ty);
+    i++;
+  }
+  ctx.globalAlpha = 1;
+}
+
+function desenha() {
+  const p = clamp(-P.y / TOTAL);
+  desenhaFundo(p);
+  desenhaChao();
+  for (const es of escadas) desenhaEscada(es);
+  for (const pl of plats) desenhaPlataforma(pl);
+  for (const e of inimigos) desenhaInimigo(e);
+  ctx.save();
+  if (P.ferido) { ctx.translate(P.x, P.y - camY - 30); ctx.rotate(P.t * 0.2); ctx.translate(-P.x, -(P.y - camY - 30)); }
+  desenhaBoneco(ctx, P.x, P.y - camY, { face: P.face, vy: P.vy, sq: P.sq, escada: !!P.escada, t: P.t, nome: true,
+    anda: !!P.chao && Math.abs(P.vx) > 0.6, parado: !!P.chao });
+  ctx.restore();
+  desenhaHUD(p);
+}
+
+// ================== Laço ==================
+let ult = performance.now(), acc = 0;
+function laco(agora) {
+  acc += Math.min(0.1, (agora - ult) / 1000); ult = agora;
+  while (acc >= 1 / 60) {
+    if (estado === 'jogo') passo();
+    else if (estado === 'vitoria' || estado === 'fim') { tempo++; for (const a of avisos) a.t++; }
+    acc -= 1 / 60;
+  }
+  if (P) desenha(); else desenhaTelaInicial();
+  requestAnimationFrame(laco);
+}
+function desenhaTelaInicial() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#7ec8ff'); g.addColorStop(1, '#d6f1ff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+// ================== Telas ==================
+function mostra(id) {
+  for (const t of ['menu', 'fim', 'pausa']) document.getElementById(t).classList.toggle('hidden', t !== id);
+  document.getElementById('btnPausa').classList.toggle('hidden', id !== null);
+  document.getElementById('toque').classList.toggle('hidden', !(id === null && ehToque));
+  apertados.clear(); atualizaToque();
+  if (id === 'menu') atualizaMenu();
+}
+function alternaPausa() {
+  if (estado === 'jogo') { estado = 'pausa'; mostra('pausa'); }
+  else if (estado === 'pausa') { estado = 'jogo'; mostra(null); }
+}
+function atualizaMenu() {
+  const bc = document.getElementById('continuar');
+  if (cpSalvo > 0) { bc.textContent = '⟳ Continuar de: ' + ZONAS[cpSalvo].nome; bc.classList.remove('hidden'); }
+  else bc.classList.add('hidden');
+  document.getElementById('recorde').textContent = recorde > 0 ? '🏆 Recorde: ' + fmt(altDe(recorde)) : '';
+  document.getElementById('btnSemFoto').classList.toggle('hidden', !boneco.foto);
+  document.getElementById('nome').value = boneco.nome;
+  document.querySelectorAll('.cores').forEach(div => {
+    const k = div.dataset.k;
+    div.innerHTML = '';
+    PALETAS[k].forEach(c => {
+      const b = document.createElement('div');
+      b.className = 'cor' + (boneco[k] === c ? ' sel' : '');
+      b.style.background = c;
+      b.onclick = () => { boneco[k] = c; salvaBoneco(); atualizaMenu(); };
+      div.appendChild(b);
+    });
+  });
+  desenhaPrev();
+}
+function desenhaPrev() {
+  const pc = document.getElementById('prev').getContext('2d');
+  pc.clearRect(0, 0, 120, 130);
+  pc.save(); pc.translate(60, 112); pc.scale(1.6, 1.6);
+  desenhaBoneco(pc, 0, 0, { face: 1, vy: 1, sq: 0, parado: true });
+  pc.restore();
+}
+
+document.getElementById('nome').addEventListener('input', e => { boneco.nome = e.target.value.trim(); salvaBoneco(); });
+document.getElementById('btnFoto').onclick = () => document.getElementById('arq').click();
+document.getElementById('btnSemFoto').onclick = () => { boneco.foto = null; fotoImg = null; salvaBoneco(); atualizaMenu(); };
+document.getElementById('arq').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const im = new Image();
+  im.onload = () => {
+    // corta um quadrado do meio (um pouco acima, onde costuma estar o rosto) e reduz para 128 px
+    const s = Math.min(im.width, im.height);
+    const sx = (im.width - s) / 2, sy = Math.max(0, (im.height - s) / 2 - s * 0.1);
+    const tc = document.createElement('canvas'); tc.width = tc.height = 128;
+    tc.getContext('2d').drawImage(im, sx, sy, s, s, 0, 0, 128, 128);
+    boneco.foto = tc.toDataURL('image/jpeg', 0.85);
+    salvaBoneco(); carregaFoto(); atualizaMenu();
+    URL.revokeObjectURL(im.src);
+  };
+  im.src = URL.createObjectURL(f);
+  e.target.value = '';
+});
+document.getElementById('jogar').onclick = () => novoJogo(0);
+document.getElementById('continuar').onclick = () => novoJogo(cpSalvo);
+document.getElementById('fimCont').onclick = () => novoJogo(cpSalvo);
+document.getElementById('fimComeco').onclick = () => novoJogo(0);
+document.getElementById('fimMenu').onclick = () => { estado = 'menu'; mostra('menu'); };
+document.getElementById('voltar').onclick = alternaPausa;
+document.getElementById('pausaMenu').onclick = () => { estado = 'menu'; mostra('menu'); };
+document.getElementById('btnPausa').onclick = alternaPausa;
+
+carregaFoto();
+mostra('menu');
+requestAnimationFrame(laco);
+</script>
+</body>
+</html>
